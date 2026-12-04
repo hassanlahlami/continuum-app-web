@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,6 +9,7 @@ import { MatTableModule } from '@angular/material/table';
 import { CcmControl, CcmOverview } from '../../../libs/api-clients/ccm';
 import { CcmFacade } from '../ccm.facade';
 import { CCM_HEALTH_LABELS } from '../ccm.labels';
+import { BarChartComponent, BarPoint } from '../shared/bar-chart.component';
 
 /**
  * Vue d'ensemble du contrôle continu (cockpit CCM, §5) : indicateurs, tendance des détections et santé
@@ -18,7 +19,7 @@ import { CCM_HEALTH_LABELS } from '../ccm.labels';
 @Component({
   selector: 'ct-ccm-overview',
   standalone: true,
-  imports: [DatePipe, RouterLink, MatCardModule, MatTableModule, MatChipsModule, MatButtonModule, MatIconModule],
+  imports: [RouterLink, MatCardModule, MatTableModule, MatChipsModule, MatButtonModule, MatIconModule, BarChartComponent],
   template: `
     <section>
       <header class="page-head">
@@ -55,29 +56,24 @@ import { CCM_HEALTH_LABELS } from '../ccm.labels';
           </mat-card>
         </div>
 
-        @if (trend().length) {
-          <mat-card appearance="outlined" class="block">
-            <mat-card-header><mat-card-title>Tendance des détections</mat-card-title></mat-card-header>
-            <mat-card-content>
-              <svg class="trend-chart" data-cy="ccm-trend" role="img"
-                   aria-label="Tendance des détections d'exceptions par jour"
-                   [attr.viewBox]="'0 0 ' + chart().width + ' ' + chart().height" preserveAspectRatio="xMidYMid meet">
-                <line class="axis" [attr.x1]="6" [attr.y1]="chart().baselineY"
-                      [attr.x2]="chart().width - 6" [attr.y2]="chart().baselineY" />
-                @for (b of chart().bars; track b.date) {
-                  <g data-cy="ccm-trend-point">
-                    <title>{{ b.date | date: 'longDate' }} : {{ b.count }}</title>
-                    <rect class="bar" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="4" />
-                    <text class="val" [attr.x]="b.cx" [attr.y]="b.y - 6" text-anchor="middle">{{ b.count }}</text>
-                    <text class="lbl" [attr.x]="b.cx" [attr.y]="chart().baselineY + 18" text-anchor="middle">
-                      {{ b.date | date: 'dd/MM' }}
-                    </text>
-                  </g>
-                }
-              </svg>
-            </mat-card-content>
-          </mat-card>
-        }
+        <div class="charts">
+          @if (trend().length) {
+            <mat-card appearance="outlined" class="block">
+              <mat-card-header><mat-card-title>Tendance des détections</mat-card-title></mat-card-header>
+              <mat-card-content>
+                <ct-bar-chart data-cy="ccm-trend" title="Exceptions détectées par jour" [points]="trendPoints()" pointCy="ccm-trend-point" />
+              </mat-card-content>
+            </mat-card>
+          }
+          @if (o.controls?.length) {
+            <mat-card appearance="outlined" class="block">
+              <mat-card-header><mat-card-title>Répartition par santé</mat-card-title></mat-card-header>
+              <mat-card-content>
+                <ct-bar-chart data-cy="ccm-health-chart" title="Nombre de contrôles par santé" [horizontal]="true" [points]="healthPoints()" pointCy="ccm-health-point" />
+              </mat-card-content>
+            </mat-card>
+          }
+        </div>
 
         <mat-card appearance="outlined" class="block">
           <mat-card-header><mat-card-title>Santé des contrôles</mat-card-title></mat-card-header>
@@ -127,12 +123,7 @@ import { CCM_HEALTH_LABELS } from '../ccm.labels';
       .kpi.warn strong, .kpi.warn .kpi-ic { color: var(--ct-amber-700); }
       .block { margin-bottom: var(--ct-space-4); }
       table[mat-table] { width: 100%; background: transparent; }
-      .trend-chart { width: 100%; max-width: 560px; height: auto; display: block; }
-      .trend-chart .bar { fill: var(--ct-color-primary); transition: fill .15s; }
-      .trend-chart g:hover .bar { fill: var(--ct-color-primary-hover); }
-      .trend-chart .axis { stroke: var(--ct-color-border); stroke-width: 1; }
-      .trend-chart .val { fill: var(--ct-color-text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-      .trend-chart .lbl { fill: var(--ct-color-muted); font-size: 11px; }
+      .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--ct-space-4); }
       mat-chip[data-health='OK'] { --mdc-chip-elevated-container-color: var(--ct-green-50); color: var(--ct-green-600); }
       mat-chip[data-health='FAILING'] { --mdc-chip-elevated-container-color: var(--ct-red-50); color: var(--ct-red-700); }
       mat-chip[data-health='DRIFT'] { --mdc-chip-elevated-container-color: var(--ct-amber-50); color: var(--ct-amber-700); }
@@ -146,24 +137,24 @@ export class CcmOverviewPage implements OnInit {
   readonly trend = computed(() => this.overview()?.exceptionTrend ?? []);
   readonly controlColumns = ['label', 'active', 'health'];
 
-  /** Géométrie du diagramme à colonnes (série unique, tendance quotidienne). Mono-teinte --ct-color-primary. */
-  readonly chart = computed(() => {
-    const pts = this.trend();
-    const slot = 86;
-    const barW = 44;
-    const top = 16;
-    const bottom = 28;
-    const plotH = 120;
-    const baselineY = top + plotH;
-    const max = Math.max(1, ...pts.map((p) => p.count ?? 0));
-    const bars = pts.map((p, i) => {
-      const count = p.count ?? 0;
-      const h = (count / max) * plotH;
-      const x = 6 + i * slot + (slot - barW) / 2;
-      return { date: p.date, count, x, w: barW, y: baselineY - h, h, cx: x + barW / 2 };
-    });
-    return { width: 6 + pts.length * slot + 6, height: baselineY + bottom, baselineY, bars };
+  readonly trendPoints = computed<BarPoint[]>(() =>
+    this.trend().map((p) => ({ label: this.shortDate.transform(p.date, 'dd/MM') ?? '', value: p.count ?? 0 })),
+  );
+
+  /** Couleurs d'état réservées, toujours accompagnées du libellé de l'axe. */
+  readonly healthPoints = computed<BarPoint[]>(() => {
+    const colors: Record<string, string> = {
+      OK: '--ct-green-600',
+      DRIFT: '--ct-amber-700',
+      FAILING: '--ct-red-700',
+      NEVER_RUN: '--ct-color-muted',
+    };
+    const counts = new Map<CcmControl.HealthEnum, number>();
+    for (const c of this.overview()?.controls ?? []) counts.set(c.health, (counts.get(c.health) ?? 0) + 1);
+    return [...counts].map(([health, value]) => ({ label: this.healthLabel(health), value, colorToken: colors[health] }));
   });
+
+  private readonly shortDate = new DatePipe(inject(LOCALE_ID));
 
   ngOnInit(): void {
     this.facade.getOverview().subscribe((o) => this.overview.set(o));

@@ -16,7 +16,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       // librairie OIDC (découverte Keycloak `/.well-known/…`, jetons) ne doivent pas polluer le bandeau
       // d'erreur — notamment en mode mock/démo où Keycloak est absent.
       // Les échecs de /api/auth/login et /mfa sont affichés par la page de connexion (COM-01).
-      if (req.url.includes('/api/') && !/\/api\/auth\/(login|mfa)/.test(req.url)) {
+      if (req.url.includes('/api/') && !/\/api\/(auth\/(login|mfa)|public\/theme\/manifest)/.test(req.url)) {
         const problem: Record<string, unknown> =
           err.error && typeof err.error === 'object' ? (err.error as Record<string, unknown>) : {};
         store.report({

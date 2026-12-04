@@ -73,18 +73,17 @@ export class CcmFacade {
 
   /**
    * Action de triage décidée par le serveur (retenir/écarter/affecter/rouvrir, §5.3). La justification
-   * (écart) passe par {@code comment} ; l'affectation par {@code payload.assigneeUserId}. Pas de verrou
-   * optimiste depuis l'UI (le contrat {@code CcmException} n'expose pas de version) : le serveur traite
-   * {@code version} absent comme « pas de contrôle ».
+   * (écart) passe par {@code comment} ; l'affectation par {@code payload.assigneeUserId}. {@code version}
+   * est celle de l'exception lue (verrou optimiste : 409 si elle a changé entre-temps).
    */
   performAction(
     exceptionId: string,
     actionCode: string,
+    version: number,
     comment?: string,
     payload?: { [key: string]: unknown },
   ): Observable<CcmException> {
-    // `version` est requis dans le type généré mais optionnel pour le triage CCM → requête sans version.
-    const body = { comment, payload } as ActionRequest;
+    const body: ActionRequest = { version, comment, payload };
     return this.api.performCcmExceptionAction(exceptionId, actionCode, body);
   }
 

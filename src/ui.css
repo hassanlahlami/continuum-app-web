@@ -1,0 +1,231 @@
+/*
+ * Couche de design « dossier de travail » (identique dans app-web et admin-web, ui-kit dupliqué).
+ * Chargée après styles.css et theme.scss : redéfinit les tokens --ct-* par défaut (le thème du tenant,
+ * injecté à l'exécution, reste prioritaire) puis la coquille, les titres, tableaux, cartes et statuts.
+ */
+:root {
+  --ct-color-bg: #f7f9f8;
+  --ct-color-surface: #ffffff;
+  --ct-color-surface-alt: #edf1f0;
+  --ct-color-text: #14212b;
+  --ct-color-muted: #52626c;
+  --ct-color-border: #d8e0df;
+  --ct-color-primary: #0f766e;
+  --ct-color-primary-hover: #0b5c56;
+  --ct-color-primary-contrast: #ffffff;
+  --ct-color-primary-soft: #e0f1ee;
+
+  --ct-nav-bg: #14212b;
+  --ct-nav-text: #c3d0d8;
+  --ct-nav-muted: #93a5b0;
+  --ct-nav-hover: #1f3140;
+  --ct-nav-active-text: #ffffff;
+  --ct-nav-accent: color-mix(in srgb, var(--ct-color-primary) 50%, #ffffff);
+
+  --ct-font-body: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ct-radius-sm: 4px;
+  --ct-radius-md: 6px;
+  --ct-radius-lg: 8px;
+  --ct-card-radius: var(--ct-radius-md);
+  --ct-card-elevation: none;
+  --ct-button-radius: var(--ct-radius-sm);
+  --ct-appbar-height: 56px;
+  --ct-table-row-height: 40px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ct-color-bg: #0f171d;
+    --ct-color-surface: #162229;
+    --ct-color-surface-alt: #1e2d36;
+    --ct-color-text: #e8eef0;
+    --ct-color-muted: #9db0ba;
+    --ct-color-border: #2c3f49;
+    --ct-color-primary: #4fc3b5;
+    --ct-color-primary-hover: #72d4c8;
+    --ct-color-primary-contrast: #06201d;
+    --ct-color-primary-soft: #123a37;
+    --ct-nav-bg: #0b1216;
+  }
+}
+:root[data-theme='dark'] {
+  --ct-color-bg: #0f171d;
+  --ct-color-surface: #162229;
+  --ct-color-surface-alt: #1e2d36;
+  --ct-color-text: #e8eef0;
+  --ct-color-muted: #9db0ba;
+  --ct-color-border: #2c3f49;
+  --ct-color-primary: #4fc3b5;
+  --ct-color-primary-hover: #72d4c8;
+  --ct-color-primary-contrast: #06201d;
+  --ct-color-primary-soft: #123a37;
+  --ct-nav-bg: #0b1216;
+}
+
+body { background: var(--ct-color-bg); font-variant-numeric: tabular-nums; }
+
+/* — Menu : colonne encre, libellés lisibles, repère latéral sur la page courante. — */
+.shell mat-sidenav.shell-nav {
+  width: 232px; border: 0; border-radius: 0; background: var(--ct-nav-bg); color: var(--ct-nav-text);
+  --mdc-list-list-item-label-text-color: var(--ct-nav-text);
+  --mdc-list-list-item-leading-icon-color: var(--ct-nav-muted);
+  --mdc-list-list-item-hover-label-text-color: var(--ct-nav-active-text);
+  --mdc-list-list-item-hover-leading-icon-color: var(--ct-nav-active-text);
+  --mdc-list-list-item-focus-label-text-color: var(--ct-nav-active-text);
+  --mat-list-list-item-hover-state-layer-color: var(--ct-nav-text);
+  --mat-list-list-item-focus-state-layer-color: var(--ct-nav-text);
+}
+.shell mat-sidenav.shell-nav.collapsed { width: 68px; }
+.shell .shell-nav .brand { color: var(--ct-nav-active-text); border-bottom: 1px solid var(--ct-nav-hover); }
+.shell .shell-nav .brand mat-icon { color: var(--ct-nav-accent); }
+.shell .shell-nav h3 { color: var(--ct-nav-muted); text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+.shell .shell-nav a.mat-mdc-list-item { border-radius: 0; border-inline-start: 3px solid transparent; }
+.shell .shell-nav a.mat-mdc-list-item:hover { background: var(--ct-nav-hover); }
+.shell .shell-nav a.mat-mdc-list-item.active-nav {
+  background: var(--ct-nav-hover); border-inline-start-color: var(--ct-nav-accent);
+  --mdc-list-list-item-label-text-color: var(--ct-nav-active-text);
+  --mat-list-list-item-label-text-color: var(--ct-nav-active-text);
+}
+.shell .shell-nav a.mat-mdc-list-item.active-nav mat-icon { color: var(--ct-nav-accent); }
+.shell .mat-toolbar.app-bar { box-shadow: none; background: var(--ct-color-surface); height: var(--ct-appbar-height); }
+
+/* — Contenu : la page est la feuille ; les sections ne sont plus des cartes. — */
+.shell main.content { padding: var(--ct-space-5) var(--ct-space-6); }
+.shell .content section { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.shell .content h1 { font-size: 1.4rem; letter-spacing: -0.01em; margin-bottom: var(--ct-space-3); }
+.shell .content h2 { font-size: 1rem; }
+
+.shell .content .mat-mdc-card { border-radius: var(--ct-radius-md); box-shadow: none; background: var(--ct-color-surface); }
+.shell .content .mat-mdc-card-title { font-size: 1.05rem; font-weight: 600; }
+
+/* — Tableaux denses, en-têtes en casse normale. — */
+.shell .content table { border-radius: var(--ct-radius-md); }
+.shell .content thead th,
+.shell .content .mat-mdc-header-cell {
+  background: var(--ct-color-surface-alt); color: var(--ct-color-muted);
+  font-size: 0.8rem; font-weight: 600; text-transform: none; letter-spacing: 0;
+}
+.shell .content tr.mat-mdc-header-row { height: var(--ct-table-row-height); }
+.shell .content tr.mat-mdc-row { height: 44px; }
+.shell .content tbody tr:hover { background: var(--ct-color-primary-soft); }
+
+/* — Boutons et statuts : angles nets, comme un tampon. — */
+.shell, .screen {
+  --mdc-filled-button-container-shape: var(--ct-radius-sm);
+  --mdc-outlined-button-container-shape: var(--ct-radius-sm);
+  --mdc-text-button-container-shape: var(--ct-radius-sm);
+  --mdc-protected-button-container-shape: var(--ct-radius-sm);
+}
+.shell .content .mat-mdc-standard-chip { --mdc-chip-container-shape-radius: var(--ct-radius-sm); --mdc-chip-container-height: 24px; }
+
+/* — Fiche à deux colonnes : le document, puis son fil de preuve. — */
+.shell .content .record { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: var(--ct-space-5); align-items: start; }
+.shell .content .record > aside {
+  position: sticky; top: calc(var(--ct-appbar-height) + var(--ct-space-4)); margin-top: var(--ct-space-4);
+  padding: var(--ct-space-4); background: var(--ct-color-surface); border: 1px solid var(--ct-color-border); border-radius: var(--ct-radius-md);
+}
+@media (max-width: 960px) {
+  .shell .content .record { grid-template-columns: minmax(0, 1fr); }
+  .shell .content .record > aside { position: static; order: -1; }
+}
+
+/* — Accueil : le travail en attente d'abord, aligné à gauche, sans décor. — */
+.shell .content ct-my-permissions .hero { background: transparent; border: 0; padding: 0; }
+.shell .content ct-my-permissions .hero-meta { gap: var(--ct-space-4); }
+.shell .content ct-my-permissions .hero-meta span::after { content: none; }
+.shell .content ct-my-permissions .section-title { text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--ct-color-text); }
+.shell .content ct-my-permissions .kpi { align-items: flex-start; text-align: start; gap: var(--ct-space-1); }
+.shell .content ct-my-permissions .kpi mat-icon { display: none; }
+.shell .content ct-my-permissions .shortcut { border-radius: var(--ct-radius-md); }
+
+/* ———————————————————————————— Contrôles : une seule hauteur, un seul rayon ———————————————————————————— */
+:root { --ct-control-height: 40px; --ct-field-border: #7d8f98; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --ct-field-border: #647d8b; } }
+:root[data-theme='dark'] { --ct-field-border: #647d8b; }
+
+.shell, .screen, .cdk-overlay-container {
+  --mdc-filled-button-container-height: var(--ct-control-height);
+  --mdc-outlined-button-container-height: var(--ct-control-height);
+  --mdc-text-button-container-height: var(--ct-control-height);
+  --mdc-protected-button-container-height: var(--ct-control-height);
+  --mat-form-field-container-height: var(--ct-control-height);
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-filled-with-label-container-padding-top: 16px;
+  --mdc-outlined-text-field-container-shape: var(--ct-radius-sm);
+  --mdc-outlined-text-field-outline-color: var(--ct-field-border);
+  --mdc-outlined-text-field-hover-outline-color: var(--ct-color-text);
+  --mdc-outlined-text-field-focus-outline-color: var(--ct-color-primary);
+  --mat-select-trigger-text-size: 0.9rem;
+  --mat-form-field-container-text-size: 0.9rem;
+  --mdc-outlined-text-field-label-text-size: 0.9rem;
+}
+
+/* Hiérarchie : le primaire est plein ; le secondaire reste neutre pour ne pas le concurrencer. */
+.shell .content .mat-mdc-outlined-button:not(:disabled),
+.screen .mat-mdc-outlined-button:not(:disabled) {
+  --mdc-outlined-button-label-text-color: var(--ct-color-text);
+  --mdc-outlined-button-outline-color: var(--ct-field-border);
+  background: var(--ct-color-surface);
+}
+.shell .content .mat-mdc-button-base, .screen .mat-mdc-button-base { font-weight: 500; letter-spacing: 0; }
+.shell .content .mat-mdc-button-base:focus-visible, .screen .mat-mdc-button-base:focus-visible { box-shadow: var(--ct-focus-ring); }
+.shell .content .mat-mdc-form-field, .screen .mat-mdc-form-field { background: transparent; }
+.shell .content .mdc-text-field--outlined:not(.mdc-text-field--disabled), .screen .mdc-text-field--outlined { background: var(--ct-color-surface); }
+
+/* Listes déroulantes */
+.cdk-overlay-container .mat-mdc-select-panel {
+  padding: var(--ct-space-1) 0; border: 1px solid var(--ct-color-border); border-radius: var(--ct-radius-md);
+  background: var(--ct-color-surface); box-shadow: var(--ct-shadow-lg);
+}
+.cdk-overlay-container .mat-mdc-select-panel .mat-mdc-option { min-height: 36px; font-size: 0.9rem; }
+.cdk-overlay-container .mat-mdc-select-panel .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) {
+  background: var(--ct-color-primary-soft);
+}
+
+/* ———————————————————————————— Emplacements ———————————————————————————— */
+/* En-tête de page : titre à gauche, actions à droite, sur la même ligne. */
+.shell .content .page-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ct-space-3); margin-bottom: var(--ct-space-4); }
+.shell .content .page-head h1 { margin: 0; }
+.shell .content .page-sub { margin: calc(-1 * var(--ct-space-2)) 0 var(--ct-space-4); color: var(--ct-color-muted); }
+
+/* Filtres : une rangée ; la recherche prend la place, les boutons suivent à la fin. */
+.shell .content form.filters, .shell .content div.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ct-space-3); margin-bottom: var(--ct-space-3); }
+
+/* Formulaires : une colonne lisible, actions sous le dernier champ, primaire en premier. */
+.shell .content form.form { max-width: 36rem; }
+.shell .content form .actions, .shell .content .form .actions { display: flex; justify-content: flex-start; gap: var(--ct-space-2); margin-top: var(--ct-space-3); }
+.shell .content .mat-mdc-card-actions { gap: var(--ct-space-2); padding: var(--ct-space-3) var(--ct-space-4); }
+.shell .content .mat-stepper-horizontal form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ct-space-2); max-width: 36rem; }
+.shell .content .mat-stepper-horizontal form mat-form-field { width: 100%; }
+
+.shell mat-sidenav.shell-nav:not(.collapsed) { width: 252px; }
+
+/* L'ancienne règle `.filters input[type=search]` (styles.css) doublait bordure et marge des champs Material. */
+.shell .content .filters input.mat-mdc-input-element,
+.shell .content .filters input.mat-mdc-input-element:focus {
+  padding: 0; border: 0; max-width: none; background: transparent; box-shadow: none;
+}
+
+/* ———————————————————————————— Champs : même habillage partout ———————————————————————————— */
+/* Les anciennes règles de page sur les `input` ne doivent pas doubler l'habillage Material. */
+.shell .content .mat-mdc-form-field input.mat-mdc-input-element,
+.shell .content .mat-mdc-form-field input.mat-mdc-input-element:focus {
+  height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0;
+}
+.shell .content .field > .mat-mdc-form-field { width: 100%; }
+
+/* Champs natifs restants (cellules de tableau, édition en ligne). */
+.shell .content input:not(.mat-mdc-input-element):not([type='checkbox']):not([type='radio']):not([name='trace']):not(.mdc-switch) {
+  height: var(--ct-control-height); padding: 0 var(--ct-space-3); font: inherit; color: var(--ct-color-text);
+  background: var(--ct-color-surface); border: 1px solid var(--ct-field-border); border-radius: var(--ct-radius-sm);
+}
+.shell .content input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--ct-color-primary); vertical-align: middle; }
+
+/* Barres de critères : colonnes égales, bouton aligné sur la rangée. */
+.shell .content ct-logs .filters, .shell .content ct-logs .saved {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--ct-space-3); align-items: center; margin: var(--ct-space-3) 0;
+}
+.shell .content ct-logs .filters .mat-mdc-form-field, .shell .content ct-logs .saved .mat-mdc-form-field { width: 100%; }
+.shell .content ct-logs .filters button, .shell .content ct-logs .saved button { justify-self: start; }
+.shell .content ct-logs .saved { border-top: 1px solid var(--ct-color-border); padding-top: var(--ct-space-3); }
+.shell .content ct-logs .filters .mat-mdc-form-field.wide, .shell .content ct-logs .saved .mat-mdc-form-field.wide { grid-column: span 2; }

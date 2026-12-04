@@ -81,12 +81,16 @@ export class AuthFacade {
 
   /** Navigation vers Keycloak pour changer le mot de passe (`kc_action=UPDATE_PASSWORD` via le BFF, auth.yaml v0.3.0). */
   changePasswordUrl(returnTo: string): string {
-    return `/api/auth/authorize?${new URLSearchParams({ app: 'app', action: 'update-password', returnTo: safeReturnTo(returnTo) })}`;
+    const q = new URLSearchParams({ app: 'app', action: 'update-password', returnTo: safeReturnTo(returnTo) });
+    if (this.entity) q.set('entity', this.entity);
+    return `/api/auth/authorize?${q}`;
   }
 
   /** Mot de passe oublié : retour à la page de connexion Keycloak (lien « oublié » du thème), puis `/`. */
   forgotPasswordUrl(): string {
-    return `/api/auth/authorize?${new URLSearchParams({ app: 'app', returnTo: '/' })}`;
+    const q = new URLSearchParams({ app: 'app', returnTo: '/' });
+    if (this.entity) q.set('entity', this.entity);
+    return `/api/auth/authorize?${q}`;
   }
 
   /** Navigation (pas XHR) vers le step-up (`acr` supérieur), terminé par le BFF. */

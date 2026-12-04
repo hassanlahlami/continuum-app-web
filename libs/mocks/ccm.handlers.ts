@@ -22,6 +22,7 @@ const REOPEN = { code: 'reopen', label: 'Rouvrir' };
 function baseException(id: string): CcmException {
   return {
     id,
+    version: 0,
     controlCode: 'SEUIL-HORAIRE',
     controlLabel: 'Écritures hors seuil / hors heures',
     runId: 'run-2026-09-12-0730',
@@ -53,6 +54,16 @@ function exceptionFor(id: string): CcmException {
     };
   }
   return baseException(id);
+}
+
+/** État des exceptions après action, pour la durée de la page (comme le serveur, l'état persiste). */
+const changed = new Map<string, CcmException>();
+const current = (id: string): CcmException => changed.get(id) ?? exceptionFor(id);
+
+function save(next: CcmException): CcmException {
+  const saved = { ...next, version: next.version + 1 };
+  changed.set(saved.id, saved);
+  return saved;
 }
 
 export const ccmExceptionPageFixture: CcmExceptionPage = {
@@ -266,7 +277,7 @@ export const ccmHandlers = [
 
   // Détail d'une exception (jusqu'à l'enregistrement source du CBS).
   http.get('*/api/app/ccm/exceptions/:exceptionId', ({ params }) =>
-    HttpResponse.json(exceptionFor(String(params['exceptionId']))),
+    HttpResponse.json(current(String(params['exceptionId']))),
   ),
 
   // Action de triage décidée par le serveur ; transitions + refus métier.
@@ -291,10 +302,17 @@ export const ccmHandlers = [
       );
     }
 
-    const exc = baseException(id);
+    // Comme le serveur : `ActionRequest.version` est obligatoire (400) et vérifiée (409).
+    const exc = current(id);
+    if (!Number.isInteger(body?.version)) {
+      return HttpResponse.json({ title: 'Bad Request', detail: 'Invalid request content.' }, { status: 400 });
+    }
+    if (body.version !== exc.version) {
+      return HttpResponse.json({ title: 'Exception modifiée entre-temps' }, { status: 409 });
+    }
     switch (action) {
       case 'retain':
-        return HttpResponse.json({ ...exc, status: { code: 'RETAINED', label: 'Retenue' }, availableActions: [ASSIGN] });
+        return HttpResponse.json(save({ ...exc, status: { code: 'RETAINED', label: 'Retenue' }, availableActions: [ASSIGN] }));
       case 'dismiss':
         if (!body?.comment || !body.comment.trim()) {
           return HttpResponse.json(
@@ -302,24 +320,25 @@ export const ccmHandlers = [
             { status: 422, headers: { 'content-type': 'application/problem+json' } },
           );
         }
-        return HttpResponse.json({
+        return HttpResponse.json(save({
           ...exc,
           status: { code: 'DISMISSED', label: 'Écartée' },
           dismissalJustification: body.comment,
           availableActions: [REOPEN],
-        });
+        }));
       case 'reopen':
-        return HttpResponse.json({ ...exc, status: { code: 'NEW', label: 'À trier' }, availableActions: [RETAIN, DISMISS, ASSIGN] });
+        return HttpResponse.json(save({ ...exc, status: { code: 'NEW', label: 'À trier' }, dismissalJustification: undefined, availableActions: [RETAIN, DISMISS, ASSIGN] }));
       default: // assign
-        return HttpResponse.json({ ...exc, assignee: { id: 'u2222222-2222-2222-2222-222222222222', displayName: 'Inspecteur' } });
+        return HttpResponse.json(save({ ...exc, assignee: { id: 'u2222222-2222-2222-2222-222222222222', displayName: 'Inspecteur' } }));
     }
   }),
 
   // Conversion d'une exception retenue en constat candidat (§5.3).
-  http.post('*/api/app/ccm/exceptions/:exceptionId/finding-candidate', async ({ request }) => {
+  http.post('*/api/app/ccm/exceptions/:exceptionId/finding-candidate', async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as { missionId?: string };
     const missionId = body?.missionId ?? 'f1111111-1111-1111-1111-111111111101';
     const findingId = 'a1110000-0000-0000-0000-0000000000f1';
+    save({ ...current(String(params['exceptionId'])), findingId });
     return HttpResponse.json(
       { findingId, missionId, route: `/missions/${missionId}/findings/${findingId}` },
       { status: 201 },

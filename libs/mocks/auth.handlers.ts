@@ -38,7 +38,7 @@ const problem = (status: number, reason: AuthProblem['reason'], title: string, h
     { status, headers: { 'Content-Type': 'application/problem+json', ...headers } },
   );
 
-const problemJson = (status: number, title: string) =>
+export const problemJson = (status: number, title: string) =>
   HttpResponse.json({ type: 'about:blank', title, status }, { status, headers: { 'Content-Type': 'application/problem+json' } });
 
 const csrfOk = (req: Request) => req.headers.get('X-XSRF-TOKEN') === XSRF;
@@ -59,6 +59,7 @@ export const authHandlers = [
   http.get('*/api/auth/options', ({ request }) => {
     // Les handlers MSW tournent dans la page : un test peut forcer le mode via `window.__ctMock.loginMode`.
     const url = new URL(request.url);
+    if ((globalThis as { __ctMock?: { options?: string } }).__ctMock?.options === 'down') return problemJson(503, 'Service indisponible');
     if (url.searchParams.get('entity') === 'unknown') return problemJson(404, 'Tenant introuvable');
     const forced = (globalThis as { __ctMock?: { loginMode?: string } }).__ctMock?.loginMode;
     // `admin` n'est jamais proposé en `rest` (ADR 0014 avenant) : redirect par défaut.

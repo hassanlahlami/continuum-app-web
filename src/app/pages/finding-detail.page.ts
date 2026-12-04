@@ -8,6 +8,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { AvailableAction, Finding, HistoryEntry } from '../../../libs/api-clients/findings';
 import { FindingsFacade } from '../findings.facade';
+import { EvidenceTrailComponent, TrailStep } from '../shared/evidence-trail.component';
 
 /**
  * Détail d'un constat — la FRAP (archétype FICHE, §6/§8) : Fait, Critère, Cause, Conséquence, plus
@@ -17,11 +18,13 @@ import { FindingsFacade } from '../findings.facade';
 @Component({
   selector: 'ct-finding-detail',
   standalone: true,
-  imports: [RouterLink, DatePipe, MatCardModule, MatChipsModule, MatButtonModule, MatIconModule],
+  imports: [RouterLink, DatePipe, MatCardModule, MatChipsModule, MatButtonModule, MatIconModule, EvidenceTrailComponent],
   template: `
     <section>
       <a mat-button [routerLink]="['/missions', missionId]"><mat-icon>arrow_back</mat-icon> Mission</a>
       @if (finding(); as f) {
+        <div class="record">
+        <div>
         <mat-card appearance="outlined" class="block">
           <mat-card-header>
             <mat-card-title>{{ f.title }}</mat-card-title>
@@ -132,6 +135,9 @@ import { FindingsFacade } from '../findings.facade';
             </mat-card-content>
           </mat-card>
         }
+        </div>
+        <aside><ct-evidence-trail [steps]="trail(f)" /></aside>
+        </div>
       } @else {
         <p>Chargement…</p>
       }
@@ -196,6 +202,16 @@ export class FindingDetailPage implements OnInit {
   }
 
   /** Taille de fichier lisible (o / Ko / Mo). */
+  /** Étapes du fil de preuve : origine, rédaction, validation. */
+  trail(f: Finding): TrailStep[] {
+    const validated = f.status.code === 'VALIDATED';
+    return [
+      { label: 'Origine', detail: f.source === 'CCM' ? 'Contrôle continu' : 'Saisie manuelle', done: true },
+      { label: 'Constat rédigé', detail: f.reference, done: true },
+      { label: validated ? f.status.label : 'Validation à faire', done: validated },
+    ];
+  }
+
   fileSize(bytes?: number): string {
     if (bytes == null) {
       return '—';
