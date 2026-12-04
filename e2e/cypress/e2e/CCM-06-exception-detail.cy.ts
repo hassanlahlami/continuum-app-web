@@ -46,4 +46,12 @@ describe('CCM-06 — Détail & conversion d’une exception', () => {
     cy.get('[data-cy=ccm-source-record]').should('be.visible');
     cy.window().then((w) => expect(w.document.documentElement.scrollWidth).to.be.at.most(w.innerWidth + 1));
   });
+
+  it('ne propose plus la conversion une fois le constat créé', () => {
+    cy.visit('/ccm/exceptions/ce000000-0000-0000-0000-0000000000e2');
+    cy.get('[data-cy=ccm-convert]').click();
+    cy.get('[data-cy=ccm-converted]').should('be.visible');
+    cy.get('[data-cy=ccm-convert]').should('not.exist');
+    cy.get('[data-cy=ccm-convert-mission]').should('not.exist');
+  });
 });

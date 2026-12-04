@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -125,22 +125,27 @@ import { EvidenceTrailComponent, TrailStep } from '../shared/evidence-trail.comp
           }
         </mat-card>
 
-        @if (e.status.code === 'RETAINED') {
+        <!-- Une seule conversion : après elle, il ne reste que le lien vers le constat créé. -->
+        @if (e.status.code === 'RETAINED' && (!e.findingId || convertedRoute())) {
           <mat-card appearance="outlined" class="block" data-cy="ccm-convert-box">
             <mat-card-header><mat-card-title>Convertir en constat</mat-card-title></mat-card-header>
             <mat-card-content>
-              <mat-form-field appearance="outline" class="full">
-                <mat-label>Mission d'accueil</mat-label>
-                <input matInput #mission data-cy="ccm-convert-mission" [value]="defaultMissionId" />
-              </mat-form-field>
+              @if (!e.findingId) {
+                <mat-form-field appearance="outline" class="full">
+                  <mat-label>Mission d'accueil</mat-label>
+                  <input matInput #mission data-cy="ccm-convert-mission" [value]="defaultMissionId" />
+                </mat-form-field>
+              }
               @if (convertedRoute(); as r) {
                 <p data-cy="ccm-converted">Constat créé : <a [routerLink]="[r]">voir</a></p>
               }
             </mat-card-content>
+            @if (!e.findingId) {
             <mat-card-actions align="end">
               <button mat-flat-button color="primary" type="button" data-cy="ccm-convert"
-                      [disabled]="busy()" (click)="convert(e, mission.value)">Convertir en constat</button>
+                      [disabled]="busy()" (click)="convert(e)">Convertir en constat</button>
             </mat-card-actions>
+            }
           </mat-card>
         }
         </div>
@@ -182,6 +187,7 @@ export class CcmExceptionDetailPage implements OnInit {
   /** Mission de surveillance continue de démonstration (§5.5) — pré-remplie pour faciliter le triage. */
   readonly defaultMissionId = 'f1111111-1111-1111-1111-111111111101';
   private id = '';
+  private readonly missionInput = viewChild<ElementRef<HTMLInputElement>>('mission');
 
   ngOnInit(): void {
     this.id = this.route.snapshot.paramMap.get('exceptionId') ?? '';
@@ -233,7 +239,8 @@ export class CcmExceptionDetailPage implements OnInit {
     });
   }
 
-  convert(exc: CcmException, missionId: string): void {
+  convert(exc: CcmException): void {
+    const missionId = this.missionInput()?.nativeElement.value ?? this.defaultMissionId;
     this.busy.set(true);
     this.error.set(null);
     this.facade.convert(exc.id, missionId).subscribe({
