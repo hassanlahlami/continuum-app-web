@@ -1,6 +1,7 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -14,6 +15,9 @@ import { ApiErrorStore } from './errors/api-error.store';
 import { MeFacade } from './me.facade';
 import { PermissionsStore } from './permissions.store';
 import { ThemeService } from './theme.service';
+
+/** Routes rendered without the shell (no sidebar, no app bar). */
+const isBare = (url: string): boolean => url.split(/[?#]/)[0] === '/login';
 
 /** Un lien de navigation ; {@code feature} le masque si l'utilisateur ne détient pas ce droit (§2.1.7). */
 interface NavItem {
@@ -60,7 +64,7 @@ interface NavGroup {
         role="region"
         aria-label="Barre latérale"
         [mode]="isHandset() ? 'over' : 'side'"
-        [opened]="!isHandset()"
+        [opened]="!isHandset() && !bare()"
       >
         <div class="brand">
           <mat-icon aria-hidden="true">shield</mat-icon>
@@ -91,6 +95,7 @@ interface NavGroup {
       </mat-sidenav>
 
       <mat-sidenav-content class="shell-content">
+        @if (!bare()) {
         <mat-toolbar class="app-bar" role="banner">
           <button mat-icon-button aria-label="Réduire ou déployer la navigation"
                   (click)="toggleNav(drawer)" data-cy="nav-toggle">
@@ -114,8 +119,9 @@ interface NavGroup {
             </a>
           }
         </mat-toolbar>
+        }
 
-        @if (errors.error(); as e) {
+        @if (!bare() && errors.error(); as e) {
           <div class="api-error" role="alert">
             {{ e.message }}
             @if (e.traceId) { <small>(réf. {{ e.traceId }})</small> }
@@ -191,7 +197,7 @@ interface NavGroup {
     `,
   ],
 })
-export class AppComponent implements OnInit {
+export class AppComponent {
   private readonly facade = inject(MeFacade);
   private readonly permissions = inject(PermissionsStore);
   protected readonly errors = inject(ApiErrorStore);
@@ -199,6 +205,15 @@ export class AppComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   private readonly themeSvc = inject(ThemeService);
+  private readonly location = inject(Location);
+  /** True on pages shown outside the shell (login). */
+  readonly bare = toSignal(
+    inject(Router).events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => isBare(e.urlAfterRedirects)),
+    ),
+    { initialValue: isBare(this.location.path()) },
+  );
   readonly me = signal<Me | null>(null);
   /** Préférence de thème (service partagé avec la page Profil). */
   readonly theme = this.themeSvc.theme;
@@ -252,6 +267,10 @@ export class AppComponent implements OnInit {
   constructor() {
     // mat-icon rend les icônes « Material Symbols Outlined » (police auto-hébergée, D26).
     inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
+    // User data belongs to the shell: loaded when it is shown, so also right after sign-in.
+    toObservable(this.bare)
+      .pipe(filter((bare) => !bare), takeUntilDestroyed())
+      .subscribe(() => this.loadUser());
   }
 
   /** Mobile : ouvre/ferme le tiroir. Bureau : replie/déploie le rail (persisté). */
@@ -286,7 +305,8 @@ export class AppComponent implements OnInit {
     return this.themeSvc.icon();
   }
 
-  ngOnInit(): void {
+  private loadUser(): void {
+    if (this.me()) return;
     this.facade.currentUser().subscribe((user) => this.me.set(user));
     this.permissions.ensureLoaded().subscribe();
   }

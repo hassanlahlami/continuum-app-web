@@ -10,6 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { AvailableAction, CcmException } from '../../../libs/api-clients/ccm';
 import { CcmFacade } from '../ccm.facade';
+import { EvidenceTrailComponent, TrailStep } from '../shared/evidence-trail.component';
 
 /**
  * Détail d'une exception CCM (§5.3, D34) : résumé, contrôle, criticité, enregistrement source du CBS, et
@@ -29,11 +30,14 @@ import { CcmFacade } from '../ccm.facade';
     MatInputModule,
     MatIconModule,
     DatePipe,
+    EvidenceTrailComponent,
   ],
   template: `
     <section>
       <a mat-button routerLink="/ccm"><mat-icon>arrow_back</mat-icon> Flux d'exceptions</a>
       @if (exc(); as e) {
+        <div class="record">
+        <div>
         <mat-card appearance="outlined" class="block">
           <mat-card-header>
             <mat-card-title data-cy="ccm-exc-summary">{{ e.summary || e.controlCode }}</mat-card-title>
@@ -139,6 +143,9 @@ import { CcmFacade } from '../ccm.facade';
             </mat-card-actions>
           </mat-card>
         }
+        </div>
+        <aside><ct-evidence-trail [steps]="trail(e)" /></aside>
+        </div>
       } @else {
         <p>Chargement…</p>
       }
@@ -183,6 +190,16 @@ export class CcmExceptionDetailPage implements OnInit {
     }
   }
 
+  /** Étapes du fil de preuve, déduites de ce que le serveur renvoie. */
+  trail(e: CcmException): TrailStep[] {
+    const triaged = e.status.code !== 'NEW';
+    return [
+      { label: 'Détectée', detail: e.controlLabel ?? e.controlCode, done: true },
+      { label: triaged ? e.status.label : 'Triage à faire', done: triaged },
+      { label: 'Constat', detail: e.findingId ? 'Créé dans la mission' : 'Pas encore créé', done: !!e.findingId },
+    ];
+  }
+
   sourceEntries(e: CcmException): { key: string; value: string }[] {
     return this.recordEntries(e.sourceRecord);
   }
@@ -203,9 +220,10 @@ export class CcmExceptionDetailPage implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     const comment = action.code === 'dismiss' ? justification : undefined;
-    this.facade.performAction(exc.id, action.code, comment).subscribe({
-      next: (updated) => {
-        this.exc.set(updated);
+    this.facade.performAction(exc.id, action.code, exc.version, comment).subscribe({
+      next: () => {
+        // La réponse d'action est partielle (ni piste source ni date) : on relit le détail complet.
+        this.facade.getException(exc.id).subscribe((e) => this.exc.set(e));
         this.busy.set(false);
       },
       error: (err: HttpErrorResponse) => {

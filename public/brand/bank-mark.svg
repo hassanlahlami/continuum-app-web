@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Logo banque">
+  <rect width="64" height="64" rx="14" fill="#0f766e"/>
+  <path fill="#ffffff" d="M32 11 53 22.5V27H11v-4.500z M16 30h6v15h-6z M29 30h6v15h-6z M42 30h6v15h-6z M13 47h38v3H13z M10 51h44v3H10z"/>
+  <circle cx="32" cy="21" r="2.6" fill="#0f766e"/>
+</svg>

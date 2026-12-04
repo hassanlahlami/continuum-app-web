@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal, LOCALE_ID, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -6,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { CcmOverview } from '../../../libs/api-clients/ccm';
 import { Me } from '../../../libs/api-clients/me';
 import { CcmFacade } from '../ccm.facade';
+import { BarChartComponent, BarPoint } from '../shared/bar-chart.component';
 import { MeFacade } from '../me.facade';
 import { HasFeatureDirective } from '../directives/has-feature.directive';
 import { PermissionsStore } from '../permissions.store';
@@ -18,7 +20,7 @@ import { PermissionsStore } from '../permissions.store';
 @Component({
   selector: 'ct-my-permissions',
   standalone: true,
-  imports: [RouterLink, HasFeatureDirective, MatCardModule, MatChipsModule, MatIconModule],
+  imports: [RouterLink, HasFeatureDirective, MatCardModule, MatChipsModule, MatIconModule, BarChartComponent],
   template: `
     <section>
       @if (me(); as m) {
@@ -84,6 +86,11 @@ import { PermissionsStore } from '../permissions.store';
             <strong>{{ o.controls?.length ?? 0 }}</strong><span>Contrôles au catalogue</span>
           </a>
         </div>
+        @if (trendPoints().length) {
+          <div class="home-trend">
+            <ct-bar-chart data-cy="home-trend" title="Exceptions détectées par jour" [height]="160" [points]="trendPoints()" pointCy="home-trend-point" />
+          </div>
+        }
       }
 
       @if (store.permissions(); as p) {
@@ -165,6 +172,7 @@ import { PermissionsStore } from '../permissions.store';
       .sc-body small { color: var(--ct-color-muted); }
       .sc-arrow { color: var(--ct-color-muted); flex: 0 0 auto; }
 
+      .home-trend { margin-bottom: var(--ct-space-5); padding: var(--ct-space-4); background: var(--ct-color-surface); border: 1px solid var(--ct-color-border); border-radius: var(--ct-radius-md); }
       .section-title { font-size: 0.9rem; font-weight: 600; color: var(--ct-color-muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 var(--ct-space-3); }
 
       .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--ct-space-3); margin-bottom: var(--ct-space-5); }
@@ -193,6 +201,10 @@ export class MyPermissionsPage implements OnInit {
   private readonly meFacade = inject(MeFacade);
   readonly overview = signal<CcmOverview | null>(null);
   readonly me = signal<Me | null>(null);
+  private readonly shortDate = new DatePipe(inject(LOCALE_ID));
+  readonly trendPoints = computed<BarPoint[]>(() =>
+    (this.overview()?.exceptionTrend ?? []).map((p) => ({ label: this.shortDate.transform(p.date, 'dd/MM') ?? '', value: p.count ?? 0 })),
+  );
 
   ngOnInit(): void {
     this.meFacade.currentUser().subscribe((m) => this.me.set(m));

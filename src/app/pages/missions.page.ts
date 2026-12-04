@@ -36,8 +36,10 @@ import { MissionsFacade } from '../missions.facade';
   ],
   template: `
     <section>
-      <h1>Missions</h1>
-      <a *hasFeature="'mission.create'" mat-flat-button color="primary" routerLink="/missions/new" data-cy="mission-new">Nouvelle mission</a>
+      <header class="page-head">
+        <h1>Missions</h1>
+        <a *hasFeature="'mission.create'" mat-flat-button color="primary" routerLink="/missions/new" data-cy="mission-new">Nouvelle mission</a>
+      </header>
       <mat-card appearance="outlined">
         <mat-card-content>
           <form class="filters" (submit)="$event.preventDefault(); apply(qF.value, fromF.value, toF.value, mineF.checked)">
